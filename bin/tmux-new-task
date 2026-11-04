@@ -11,8 +11,14 @@
 #   session     <repo>/<slug>
 #   branch      <slug>, branched from the repo's default branch
 #
+# With --here, skip the repo picker and the worktree: the session starts in the
+# current directory instead, named <directory>/<slug>.
+#
 # The agent command comes from $HARNESS so it can be swapped without editing
 # this script.
+
+argparse here -- $argv
+or exit 1
 
 set -g harness $HARNESS
 test -z "$harness"; and set harness opencode
@@ -43,13 +49,16 @@ end
 
 set -l client (tmux display-message -p '#{client_tty}')
 
-set -l roots (repo_roots)
-if test (count $roots) -eq 0
-    fail "No git repositories found under "(pwd)
-end
+set -l repo (pwd)
+if not set -q _flag_here
+    set -l roots (repo_roots)
+    if test (count $roots) -eq 0
+        fail "No git repositories found under "(pwd)
+    end
 
-set -l repo (printf '%s\n' $roots | fzf --prompt 'repo> ' --select-1 --height 100%)
-test -z "$repo"; and exit 0
+    set repo (printf '%s\n' $roots | fzf --prompt 'repo> ' --select-1 --height 100%)
+    test -z "$repo"; and exit 0
+end
 
 set -l repo_name (basename $repo)
 
@@ -57,45 +66,57 @@ read -P "what are you doing in $repo_name> " slug
 set slug (string trim -- "$slug" | string lower | string replace -ra -- '[^a-z0-9]+' '-' | string replace -ra -- '^-+|-+$' '')
 test -z "$slug"; and exit 0
 
-set -l worktree (dirname $repo)/$repo_name-$slug
 set -l session $repo_name/$slug
-
-if test -e $worktree
-    fail "$worktree already exists"
-end
+set -l workdir $repo
 
 if tmux has-session -t "=$session" 2>/dev/null
     fail "Session '$session' already exists"
 end
 
-if git -C $repo show-ref -q --verify refs/heads/$slug
-    fail "Branch '$slug' already exists in $repo_name"
-end
+if set -q _flag_here
+    echo
+    echo "  directory $workdir"
+    echo "  session   $session"
+    echo "  agent     $harness"
+    echo
+else
+    set -l worktree (dirname $repo)/$repo_name-$slug
 
-# __git.default_branch is one of the user's own fish functions, autoloaded
-set -l base (git -C $repo config --get init.defaultBranch)
-if test -z "$base"; or not git -C $repo show-ref -q --verify refs/heads/$base
-    if git -C $repo show-ref -q --verify refs/heads/main
-        set base main
-    else
-        set base master
+    if test -e $worktree
+        fail "$worktree already exists"
     end
-end
 
-echo
-echo "  repo      $repo"
-echo "  worktree  $worktree"
-echo "  branch    $slug (from $base)"
-echo "  session   $session"
-echo "  agent     $harness"
-echo
+    if git -C $repo show-ref -q --verify refs/heads/$slug
+        fail "Branch '$slug' already exists in $repo_name"
+    end
 
-if not git -C $repo worktree add -b $slug $worktree $base
-    fail "git worktree add failed"
+    # __git.default_branch is one of the user's own fish functions, autoloaded
+    set -l base (git -C $repo config --get init.defaultBranch)
+    if test -z "$base"; or not git -C $repo show-ref -q --verify refs/heads/$base
+        if git -C $repo show-ref -q --verify refs/heads/main
+            set base main
+        else
+            set base master
+        end
+    end
+
+    echo
+    echo "  repo      $repo"
+    echo "  worktree  $worktree"
+    echo "  branch    $slug (from $base)"
+    echo "  session   $session"
+    echo "  agent     $harness"
+    echo
+
+    if not git -C $repo worktree add -b $slug $worktree $base
+        fail "git worktree add failed"
+    end
+
+    set workdir $worktree
 end
 
 # The window gets the harness's command name, not its whole argument string
 set -l harness_name (string split ' ' -- $harness)[1]
 
-tmux new-session -d -s $session -c $worktree -n $harness_name $harness
+tmux new-session -d -s $session -c $workdir -n $harness_name $harness
 tmux switch-client -c $client -t "=$session"
