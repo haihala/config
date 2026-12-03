@@ -1,1 +1,1 @@
-source "/home/hajhawa/.local/share/bob/env/env.fish"
+source "$HOME/.local/share/bob/env/env.fish"
