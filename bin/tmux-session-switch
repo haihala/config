@@ -56,6 +56,9 @@ if test "$argv[1]" = --preview
     # Window names come from automatic-rename, which this config sets to the
     # active pane's folder. Only show a name when it differs from that, ie.
     # when it was set deliberately. Paths belong on the panes.
+    # One process snapshot for all panes (BSD ps has no --ppid): ppid<TAB>comm
+    set -l procs (ps -A -o ppid=,comm= | string trim)
+
     for wrow in (tmux list-windows -t "=$session" -F "#{window_index}$sep#{window_name}$sep#{window_active}$sep#{b:pane_current_path}" 2>/dev/null)
 
         set -l w (string split $sep -- $wrow)
@@ -73,7 +76,7 @@ if test "$argv[1]" = --preview
 
             # pane_current_command is the shell whenever the shell spawned the
             # program (eg. `fish -c opencode`), so look at its children too.
-            set -l running (ps -o comm= --ppid $p[5] 2>/dev/null | string trim | string match -rv '^$')
+            set -l running (string replace -rf -- "^$p[5]\\s+(.*)\$" '$1' $procs | path basename)
             set -l label "$p[3] (idle)"
             test (count $running) -gt 0; and set label (string join ',' $running)
 
