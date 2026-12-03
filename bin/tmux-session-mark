@@ -154,7 +154,6 @@ switch "$argv[1]"
         set -l current (tmux display-message -p '#{session_name}')
         set -l current_id (tmux display-message -p '#{session_id}')
 
-        echo "  session marks"
         echo "  current: $current"
         echo
         render
