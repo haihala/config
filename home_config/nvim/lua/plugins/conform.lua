@@ -53,6 +53,77 @@ local function html_formatters(bufnr)
 	return prettier_only
 end
 
+-- Python: pick the toolchain a project has opted into, found by walking up
+-- from the buffer. Ruff is the default for projects with no opinion.
+local function file_has(path, patterns)
+	local ok, lines = pcall(vim.fn.readfile, path)
+	if not ok then
+		return false
+	end
+	local text = table.concat(lines, "\n")
+	for _, pattern in ipairs(patterns) do
+		if text:find(pattern) then
+			return true
+		end
+	end
+	return false
+end
+
+local function python_project(dirname)
+	local pyproject = vim.fs.find("pyproject.toml", { path = dirname, upward = true })[1]
+	if pyproject then
+		if file_has(pyproject, { "%[tool%.black%]" }) then
+			local isort = file_has(pyproject, { "%[tool%.isort%]" })
+			return isort and { "isort", "black" } or { "black" }
+		end
+		if file_has(pyproject, { "%[tool%.ruff[%].]" }) then
+			return { "ruff_fix", "ruff_format" }
+		end
+	end
+	if vim.fs.find({ "ruff.toml", ".ruff.toml" }, { path = dirname, upward = true })[1] then
+		return { "ruff_fix", "ruff_format" }
+	end
+	-- Only setup.cfg/tox.ini: pycodestyle reads [pycodestyle] from those, not
+	-- from .flake8. A bare [flake8] section doesn't pick autopep8 (ruff then).
+	local cfgs = vim.fs.find({ "setup.cfg", "tox.ini" }, { path = dirname, upward = true, limit = math.huge })
+	for _, cfg in ipairs(cfgs) do
+		if file_has(cfg, { "%[pycodestyle%]", "%[autopep8%]" }) then
+			return { "autopep8" }
+		end
+	end
+	return nil
+end
+
+local function python_formatters(bufnr)
+	local conform = require("conform")
+	local function usable(names)
+		for _, name in ipairs(names) do
+			if not conform.get_formatter_info(name, bufnr).available then
+				return false
+			end
+		end
+		return true
+	end
+
+	local dirname = vim.fs.dirname(vim.api.nvim_buf_get_name(bufnr))
+	local project = python_project(dirname)
+	if project and usable(project) then
+		return project
+	end
+	if not project and usable({ "ruff_fix", "ruff_format" }) then
+		return { "ruff_fix", "ruff_format" }
+	end
+	-- Project's tools are missing (or it has no opinion and ruff is absent):
+	-- use one style set only: isort+black, else autopep8.
+	if usable({ "black" }) then
+		return usable({ "isort" }) and { "isort", "black" } or { "black" }
+	end
+	if usable({ "autopep8" }) then
+		return { "autopep8" }
+	end
+	return {}
+end
+
 require("conform").setup({
 	formatters_by_ft = {
 		lua = { "stylua" },
@@ -61,13 +132,7 @@ require("conform").setup({
 		-- You can also customize some of the format options for the filetype
 		rust = { "rustfmt", lsp_format = "fallback" },
 		-- You can use a function here to determine the formatters dynamically
-		python = function(bufnr)
-			if require("conform").get_formatter_info("ruff_format", bufnr).available then
-				return { "ruff_format" }
-			else
-				return { "isort", "black", "autopep8" }
-			end
-		end,
+		python = python_formatters,
 		markdown = prettier_only,
 		html = html_formatters,
 		-- Neovim calls any {% %} template htmldjango, whatever the engine. Tera
@@ -96,6 +161,22 @@ require("conform").setup({
 		["_"] = { "trim_whitespace" }, -- trim_whitespace is built-in to conform.nvim
 	},
 	formatters = {
+		-- Only sort imports; style fixes are the project's call
+		-- (args replaced wholesale: --select must follow the "check" subcommand)
+		ruff_fix = {
+			args = {
+				"check",
+				"--select",
+				"I",
+				"--fix",
+				"--force-exclude",
+				"--exit-zero",
+				"--no-cache",
+				"--stdin-filename",
+				"$FILENAME",
+				"-",
+			},
+		},
 		biome = { condition = biome_allowed },
 		["biome-check"] = { condition = biome_allowed },
 		prettier = {
@@ -124,11 +205,14 @@ require("conform").setup({
 			},
 		},
 	},
-	format_on_save = {
-		-- I recommend these options. See :help conform.format for details.
-		lsp_format = "fallback",
-		timeout_ms = 500,
-		stop_after_first = true,
-	},
+	format_on_save = function(bufnr)
+		return {
+			-- I recommend these options. See :help conform.format for details.
+			lsp_format = "fallback",
+			timeout_ms = 500,
+			-- python runs a chain (e.g. ruff_fix then ruff_format)
+			stop_after_first = vim.bo[bufnr].filetype ~= "python",
+		}
+	end,
 	stop_after_first = true,
 })

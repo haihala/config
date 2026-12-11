@@ -346,6 +346,17 @@ function djlint
     command uv tool install djlint@latest
 end
 
+# Python formatters, conform's fallbacks when ruff isn't available
+function black
+    require uv
+    command uv tool install black@latest
+end
+
+function autopep8
+    require uv
+    command uv tool install autopep8@latest
+end
+
 function ty
     require uv
     command uv tool install ty@latest
@@ -515,6 +526,8 @@ function linters
     goimports
     golangci_lint
     ruff
+    black
+    autopep8
     djlint
     shellcheck
     shfmt
