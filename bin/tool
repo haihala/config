@@ -144,6 +144,16 @@ end
 function cargo_stuff
     require cargo
 
+    # Native dependencies (including mise's zlib-ng) need CMake on compile fallback.
+    if not command -v cmake >/dev/null
+        if is_macos
+            require brew
+            brew install cmake; or return 1
+        else
+            require cmake
+        end
+    end
+
     # Prefers a prebuilt release binary, falls back to compiling per crate.
     binstall
 
@@ -404,7 +414,7 @@ function shellcheck
 end
 
 function opencode
-    curl -fsSL https://opencode.ai/install | bash
+    curl -fsSL https://opencode.ai/v2/install | bash
 end
 
 function pandoc
@@ -498,7 +508,6 @@ function railway
 
     curl -fsSL agents.railway.com | sh
 end
-
 
 # Special targets
 
