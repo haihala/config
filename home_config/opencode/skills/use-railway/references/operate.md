@@ -29,6 +29,8 @@ If everything looks healthy, return a summary and stop. If something is degraded
 
 ## Logs
 
+**With RailQL.** When the Railway MCP server lists `railql-query`, read logs through it instead of the commands below: `logs{service=<service>}` for runtime logs, `build_logs{deployment=<deployment-id>}` for a build, `logs{service=<service> level=error "timeout"}` to filter, and `http{…}`, `flows{…}` or `dns{…}` for the request, network-flow and DNS logs. It takes an exact time range, pages with cursors, and rolls events up into counts and rates. See [railql.md](railql.md). The CLI commands below stay the path for local terminal work and accounts without RailQL; their `--filter` syntax is not RailQL.
+
 ### Recent logs
 
 ```bash
@@ -120,6 +122,8 @@ Use `--qname` for the full query name, `--domain` for domain filtering, `--qtype
 
 ## Metrics
 
+**With RailQL.** When the Railway MCP server lists `railql-query`, read metrics through it: `metric railway.cpu.time{service=<service>} | sum | rate` for cores in use, `metric railway.memory.usage{service=<service>} rollup max` for peaks that an average hides, and `((http{service=<service> http_status>=500} rollup count) / (http{service=<service>} rollup count)) | to %` for the error rate. See [railql.md](railql.md).
+
 Use `railway metrics` for resource and HTTP metrics. It summarizes CPU, memory, network, volume, and HTTP data for the linked service by default.
 
 ```bash
@@ -137,7 +141,9 @@ railway metrics --service <service> --raw --cpu --json
 
 Metric flags can be combined: `--cpu`, `--memory`, `--network`, `--volume`, and `--http`. Use `--watch` only in an interactive terminal; it opens a live TUI and conflicts with `--json` and `--raw`.
 
-For custom grouping or measurements the CLI doesn't expose, use the GraphQL fallback in [request.md](request.md).
+For custom grouping or measurements the CLI doesn't expose, use RailQL ([railql.md](railql.md)) when it is available, and the GraphQL fallback in [request.md](request.md) otherwise.
+
+For latency or errors that span several services, or a request a user reported with an `x-railway-trace-id` header, use tracing instead of correlating logs by hand: see [tracing.md](tracing.md), and with RailQL `traces{service=<service> status=error}` or `spans{trace_id=<trace-id>}`.
 
 ## SSH
 
@@ -289,6 +295,6 @@ Always verify after fixing. Don't assume the redeploy succeeded.
 
 ## Validated against
 
-- Docs: [status.md](https://docs.railway.com/cli/status), [service.md](https://docs.railway.com/cli/service), [logs.md](https://docs.railway.com/cli/logs), [metrics.md](https://docs.railway.com/cli/metrics), [ssh.md](https://docs.railway.com/cli/ssh), [cdn.md](https://docs.railway.com/cli/cdn), [waf.md](https://docs.railway.com/cli/waf), [observability/logs.md](https://docs.railway.com/observability/logs), [observability/metrics.md](https://docs.railway.com/observability/metrics)
+- Docs: [status.md](https://docs.railway.com/cli/status), [service.md](https://docs.railway.com/cli/service), [logs.md](https://docs.railway.com/cli/logs), [metrics.md](https://docs.railway.com/cli/metrics), [ssh.md](https://docs.railway.com/cli/ssh), [cdn.md](https://docs.railway.com/cli/cdn), [waf.md](https://docs.railway.com/cli/waf), [observability/logs.md](https://docs.railway.com/observability/logs), [observability/metrics.md](https://docs.railway.com/observability/metrics), [observability/tracing.md](https://docs.railway.com/observability/tracing)
 - CLI source: [status.rs](https://github.com/railwayapp/cli/blob/v5.23.3/src/commands/status.rs), [service.rs](https://github.com/railwayapp/cli/blob/v5.23.3/src/commands/service.rs), [logs.rs](https://github.com/railwayapp/cli/blob/v5.49.1/src/commands/logs.rs), [metrics.rs](https://github.com/railwayapp/cli/blob/v5.23.3/src/commands/metrics.rs), [ssh/mod.rs](https://github.com/railwayapp/cli/blob/v5.23.3/src/commands/ssh/mod.rs), [deployment.rs](https://github.com/railwayapp/cli/blob/v5.23.3/src/commands/deployment.rs), [redeploy.rs](https://github.com/railwayapp/cli/blob/v5.23.3/src/commands/redeploy.rs), [cdn.rs](https://github.com/railwayapp/cli/blob/v5.23.3/src/commands/cdn.rs), [waf.rs](https://github.com/railwayapp/cli/blob/v5.23.3/src/commands/waf.rs)
 - Authentication and CI recovery (v5.49.1): [client.rs](https://github.com/railwayapp/cli/blob/v5.49.1/src/client.rs), [up.rs](https://github.com/railwayapp/cli/blob/v5.49.1/src/commands/up.rs)
