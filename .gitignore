@@ -7,3 +7,6 @@ bin/git-ignored/*
 
 # macOS
 .DS_Store
+
+# OpenCode local service credentials
+home_config/opencode/service.json
