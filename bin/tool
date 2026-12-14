@@ -74,7 +74,6 @@ function os_packages
                 curl \
                 dunst \
                 fd-find \
-                ffmpeg-free \
                 fish \
                 fzf \
                 gawk \
