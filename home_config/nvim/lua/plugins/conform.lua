@@ -40,6 +40,7 @@ local styles = { "biome", "prettierd", "prettier" }
 -- Prettier owns these outright. Biome has no markdown, yaml or vue support,
 -- and its html support is still experimental.
 local prettier_only = { "prettierd", "prettier" }
+local prettier = { "biome-check", "prettierd", "prettier" }
 
 -- Loco mailer templates are named html.t. Prettier picks its parser from the
 -- file extension and has no idea what .t is, so it bails with
@@ -146,12 +147,22 @@ require("conform").setup({
 		-- conform matches compound filetypes component by component, so this
 		-- also covers yaml.docker-compose and yaml.gitlab from settings.lua
 		yaml = prettier_only,
-		typescript = { "biome-check", "prettierd", "prettier", "eslint_d" },
-		javascript = { "biome-check", "prettierd", "prettier", "eslint_d" },
-		typescriptreact = { "biome-check", "prettierd", "prettier", "eslint_d" },
-		javascriptreact = { "biome-check", "prettierd", "prettier", "eslint_d" },
-		json = { "biome-check", "prettierd", "prettier", "eslint_d" },
-		svelte = { "prettierd", "prettier", "eslint_d" }, -- As of writing, biome is experimental in sveltekit
+		typescript = prettier,
+		javascript = prettier,
+		typescriptreact = prettier,
+		javascriptreact = prettier,
+		json = prettier,
+		jsonc = prettier,
+		-- As of writing, biome is experimental in sveltekit
+		svelte = { "prettierd", "prettier" },
+
+		["terraform-vars"] = { "terraform_fmt" },
+		terraform = { "terraform_fmt" },
+
+		sh = { "shfmt" },
+		bash = { "shfmt" },
+		zsh = { "shfmt" },
+		fish = { "fish_indent" },
 
 		-- Use the "*" filetype to run formatters on all filetypes.
 		-- ["*"] = { "codespell" },
@@ -204,15 +215,19 @@ require("conform").setup({
 				"80",
 			},
 		},
+		shfmt = {
+			prepend_args = { "-i", "2", "-ci" },
+		},
+	},
+	default_format_opts = {
+		stop_after_first = true,
+		lsp_format = "fallback",
 	},
 	format_on_save = function(bufnr)
 		return {
-			-- I recommend these options. See :help conform.format for details.
-			lsp_format = "fallback",
-			timeout_ms = 500,
+			timeout_ms = 2000,
 			-- python runs a chain (e.g. ruff_fix then ruff_format)
 			stop_after_first = vim.bo[bufnr].filetype ~= "python",
 		}
 	end,
-	stop_after_first = true,
 })
