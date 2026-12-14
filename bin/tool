@@ -690,7 +690,7 @@ function all
     pandoc
     xelatex
     witr
-    railway
+    # railway   # Commented out since the MCP is being mean and failing
 end
 
 $argv
