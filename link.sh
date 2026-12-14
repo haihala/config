@@ -9,6 +9,9 @@ fi
 
 echo "Hello, thanks for using the automated config linker."
 
+# Create the destination directories before linking into them.
+mkdir -p "$HOME/.config" "$HOME/.local/share/applications"
+
 # Make sure all scripts are executable
 chmod +x bin/*
 

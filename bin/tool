@@ -1,7 +1,10 @@
 #!/usr/bin/env fish
 
 # This is a utility script for getting / installing / updating all of my tools
-# Assumes fish is installed
+# Bootstrap Fish first; use fish --no-config bin/tool on a fresh machine.
+
+# Also find existing user toolchains when running without the Fish config.
+fish_add_path --global --path "$HOME/.cargo/bin" "$HOME/.local/bin"
 
 # Utils
 # Defaults to Linux, so only macOS needs special casing
@@ -16,18 +19,130 @@ function require
     end
 end
 
+# OS packages (Fish itself must already be installed to run this script).
+function os_packages
+    switch (uname -s)
+        case Darwin
+            require brew
+            if not xcode-select -p >/dev/null 2>&1
+                echo "Install Apple's Command Line Tools with 'xcode-select --install', then retry." >&2
+                return 1
+            end
+
+            # Homebrew includes headers with its formulae. Apple's Command
+            # Line Tools provide the compiler and make instead of DNF's GCC.
+            brew install \
+                autojump \
+                calc \
+                cmake \
+                curl \
+                fd \
+                ffmpeg \
+                fish \
+                fzf \
+                gawk \
+                git \
+                gnupg \
+                go \
+                imagemagick \
+                jq \
+                luarocks \
+                mpv \
+                openssl@3 \
+                pkgconf \
+                python3 \
+                tldr \
+                tmux \
+                wget \
+                zsh; or return 1
+
+            # Alacritty and Chromium's Homebrew casks are disabled; install
+            # those separately if wanted (see README).
+            brew install --cask kitty
+        case Linux
+            require dnf
+            set -l packages \
+                acpi \
+                alacritty \
+                autojump \
+                autojump-zsh \
+                blueman \
+                calc \
+                chromium \
+                clang \
+                cmake \
+                curl \
+                dunst \
+                fd-find \
+                ffmpeg-free \
+                fish \
+                fzf \
+                gawk \
+                gcc \
+                gcc-c++ \
+                git \
+                gnupg2 \
+                golang \
+                grim \
+                ImageMagick-devel \
+                jq \
+                kitty \
+                light \
+                luarocks \
+                lxpolkit \
+                make \
+                mpv \
+                network-manager-applet \
+                openssl \
+                openssl-devel \
+                pavucontrol \
+                pkgconf-pkg-config \
+                python3 \
+                slurp \
+                sway \
+                swaybg \
+                swayidle \
+                tldr \
+                tmux \
+                unzip \
+                waybar \
+                wdisplays \
+                wget \
+                wf-recorder \
+                wofi \
+                wl-clipboard \
+                zsh
+
+            if test (id -u) -eq 0
+                dnf install -y $packages
+            else
+                require sudo
+                sudo dnf install -y $packages
+            end
+        case '*'
+            echo "OS packages are only supported on macOS (Homebrew) and Fedora (DNF)." >&2
+            return 1
+    end
+end
+
 # Languages
 function rust
     if command -v rustup 2>&1 >/dev/null
-        rustup update
+        rustup update; or return 1
     else
-        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y; or return 1
     end
+
+    # rustup may have just created this directory; don't require a new shell.
+    fish_add_path --global --path "$HOME/.cargo/bin"
+    return 0
 end
 
 function javascript
     require mise
-    mise use -g node
+    mise use -g node; or return 1
+    # A --no-config shell has not activated mise or added its shims yet.
+    mise env --shell fish | source
     mise use -g pnpm
 
     # Deno
@@ -48,12 +163,15 @@ end
 function uv
     require curl
 
-    curl -LsSf https://astral.sh/uv/install.sh | sh
+    curl -LsSf https://astral.sh/uv/install.sh | sh; or return 1
+    fish_add_path --global --path "$HOME/.local/bin"
+    return 0
 end
 
 function python
     require mise
-    mise use -g python
+    mise use -g python; or return 1
+    mise env --shell fish | source
 
     uv
 
@@ -233,6 +351,7 @@ function obsidian
         # They have an official download page, but it's not easy to hook up to bash scripts
         # So get the one off of Reddit :D
         echo "Downloading icon so desktop shortcut works"
+        mkdir -p "$HOME/Pictures"
         set obsidian_picture_url https://styles.redditmedia.com/t5_2mz3dr/styles/communityIcon_l538j35ftd3b1.png
         wget -qi $obsidian_picture_url -O ~/Pictures/obsidian-icon.png
     end
@@ -549,9 +668,17 @@ function linters
 end
 
 function all
-    rust
+    # Never install user-scoped toolchains into root's home by accident.
+    if test (id -u) -eq 0
+        echo "Run tool all as your normal user; os_packages uses sudo when needed." >&2
+        return 1
+    end
+
+    os_packages; or return 1
+    rust; or return 1
     # Provides mise, required later
     cargo_stuff
+    require mise
     javascript
     python
     go

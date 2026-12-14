@@ -2,31 +2,85 @@
 
 Dungeons, dragons, dotfiles and dives
 
-A bunch of simple scripts and dotfiles I use. Should eventually be able to recreate my preferred linux environment really quicly.
+A bunch of simple scripts and dotfiles I use to recreate my Fedora and macOS environments.
 
 ## Setup
 
-1. Run a new-ish fedora workstation
-2. `sudo dnf_install.sh`
-3. Run `./link.sh` from the repository root
-4. Run `./bin/tool all` (will take a while)
-5. [swaylock-effects](https://github.com/jirutka/swaylock-effects)
-   1. Compile by hand to avoid a bug on the lock screen
-   2. Deps: `sudo dnf install meson ninja wayland-devel wayland-protocols-devel libxkbcommon-devel cairo-devel gdk-pixbuf2-devel pam-devel scdoc libomp bash-completion-devel`
-6. Check git email with `git config user.email`
-7. Edit crontab to run `bin/cron_battery.sh` (for laptops)
-8. Handle ssh keys (See [instructions](#setting-up-ssh-key-magic))
-9. Setup Tmux
-   1. Install [tpm](https://github.com/tmux-plugins/tpm)
-   2. Open fish (should open tmux as well)
-   3. `tmux source ~/.config/tmux/tmux.conf`
-   4. Install tpm packages with prefix+I
-10. Misc one time conf
-    1. Enable dark mode with `gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'`
-    2. Passwordless sudo:
-       1. `sudo visudo` (give %wheel NOPASSWD)
-       2. `sudo usermod -a -G wheel <username>`
-    3. Symlink a file from `machine-confs` to `bin/git-ignored/machine-conf`
+### Bootstrap
+
+`bin/tool` is a Fish script, so Fish must be installed before it can install
+anything else. These are the only package-manager commands needed outside it.
+
+**Fedora Workstation:**
+
+```sh
+sudo dnf install -y fish git
+```
+
+**macOS:**
+
+1. Install Apple's Command Line Tools with `xcode-select --install` and wait for
+   installation to finish.
+2. Install [Homebrew](https://brew.sh/) and run the `brew shellenv` command printed
+   by its installer so `brew` is on PATH.
+3. Run `brew install fish git`.
+
+Clone this repository if needed, then run the following from its root as your
+normal user, **not with sudo**:
+
+```sh
+./link.sh
+# Avoid loading the linked Fish config until its tools are installed.
+fish --no-config ./bin/tool all
+```
+
+Check existing dotfiles before linking: `link.sh` creates/replaces symlinks. If
+`~/bin` is an existing real directory, reconcile its contents before linking;
+the linker deliberately refuses to replace it.
+
+### Installing and updating tools
+
+- `tool os_packages` installs OS packages through DNF on Fedora or Homebrew on
+  macOS. The Fedora list includes the Sway desktop utilities; macOS gets the
+  shared CLI tools and the Kitty cask, not Linux-only
+  desktop packages.
+- `tool all` starts with `os_packages`, then installs/updates the language
+  toolchains, applications, language servers, and formatters. This takes a while.
+- Individual targets still work, for example `tool javascript`, `tool lsp`, or
+  `tool pandoc`. Before linking, use `fish --no-config ./bin/tool <target>`.
+- Only DNF/system installation steps request sudo; Homebrew and user toolchains
+  run as your normal user. Rust and UV paths are added during installation, and
+  Node/Python setup loads mise's environment without requiring a new shell.
+
+This is not yet a completely unattended machine bootstrap. Homebrew/Apple's
+Command Line Tools, SSH credentials, and machine-specific settings still require
+manual setup. Roslyn's server installation also remains manual.
+
+### Finishing setup
+
+1. Check Git identity with `git config user.email`.
+2. Handle SSH keys (see [instructions](#setting-up-ssh-key-magic)).
+3. Set up tmux:
+   1. Install [TPM](https://github.com/tmux-plugins/tpm).
+   2. Open tmux and run `tmux source-file ~/.config/tmux/tmux.conf`.
+   3. Install plugins with prefix + I (capital i).
+4. Symlink a file from `machine-confs` to `bin/git-ignored/machine-conf` as needed.
+
+**macOS-specific:**
+
+- Alacritty and Chromium are not installed automatically because their Homebrew
+  casks are disabled. If wanted, follow the upstream installation instructions
+  for [Alacritty](https://alacritty.org/) and
+  [Chromium](https://www.chromium.org/getting-involved/download-chromium/).
+
+**Fedora-specific:**
+
+- Compile [swaylock-effects](https://github.com/jirutka/swaylock-effects) by hand
+  to avoid a bug on the lock screen. Build dependencies:
+  `sudo dnf install meson ninja wayland-devel wayland-protocols-devel libxkbcommon-devel cairo-devel gdk-pixbuf2-devel pam-devel scdoc libomp bash-completion-devel`.
+- For laptops, edit crontab to run `bin/cron_battery.sh`.
+- Enable dark mode with
+  `gsettings set org.gnome.desktop.interface color-scheme 'prefer-dark'`.
 
 ## What goes where
 
