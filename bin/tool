@@ -223,14 +223,17 @@ set -g cargo_crates \
     cargo-binstall \
     cargo-insta \
     cargo-make \
+    cargo-watch \
     fd-find \
     just \
+    loc \
     loco \
     mise \
     nu \
     ripgrep \
     sccache \
     sea-orm-cli \
+    sqlx-cli \
     stylua \
     tokei \
     tree-sitter-cli \
