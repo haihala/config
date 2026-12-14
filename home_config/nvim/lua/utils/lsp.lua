@@ -121,13 +121,14 @@ M.setup = function()
 	vim.lsp.enable({
 		ts_server,
 		"eslint",
+		"biome",
+		"ty",
 		"html",
 		"cssls", -- css/scss/less, from the same vscode-langservers-extracted
 		"emmet_language_server", -- Emmet abbreviations in html/htmldjango/css/jsx
 		"marksman", -- Markdown
 		"angularls",
 		"svelte",
-		"ty",
 		"wgsl_analyzer", -- Broken with Bevy?
 		"pylsp",
 		"lua_ls",
