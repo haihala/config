@@ -218,6 +218,12 @@ input "*" {
 	xkb_layout fi
 }
 
+### Invert scroll direction (natural scrolling) on touchpads
+input type:touchpad {
+	natural_scroll enabled
+	scroll_factor 0.5
+}
+
 ### Gaps between windows
 gaps inner 2
 
